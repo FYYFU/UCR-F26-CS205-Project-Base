@@ -62,6 +62,16 @@ The built files will be in the `dist` directory.
 
 ---
 
+## Android app
+
+To download and install the Android app:
+
+1. Open the repository's **Actions** tab on GitHub and select the latest successful **Android Build** run.
+2. In the run's **Artifacts** section, download `health-tracking-app-apk` and unzip it.
+3. On your Android device, open `app-debug.apk` and allow your browser or file manager to **install unknown apps** when prompted. Then confirm the installation.
+
+---
+
 ## Base App Overview
 
 The starter app is a **Mood Tracking** web app with the following features:

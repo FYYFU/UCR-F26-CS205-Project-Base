@@ -1,0 +1,5 @@
+{
+  "appId": "edu.ucr.cs205.healthtracker",
+  "appName": "Health Tracking App",
+  "webDir": "dist"
+}
