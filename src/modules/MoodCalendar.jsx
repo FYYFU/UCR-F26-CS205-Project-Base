@@ -338,9 +338,9 @@ function MoodCalendar() {
             {selectedMoods.map((entry) => (
               <li
                 key={entry.id}
-                className="flex items-center justify-between gap-3 rounded-lg bg-gray-50 p-3 dark:bg-slate-700"
+                className="flex items-start justify-between gap-3 rounded-lg bg-gray-50 p-3 dark:bg-slate-700"
               >
-                <div>
+                <div className="min-w-0">
                   <p className="font-semibold text-gray-800 dark:text-slate-100">
                     Mood {entry.mood} — {MOOD_LABELS[entry.mood] || 'Mood'}
                   </p>
@@ -351,6 +351,23 @@ function MoodCalendar() {
                   >
                     {getTimestampLabel(entry)}
                   </time>
+                  {entry.note && (
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-slate-200">
+                      {entry.note}
+                    </p>
+                  )}
+                  {entry.tags?.length > 0 && (
+                    <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Mood tags">
+                      {entry.tags.map((tag) => (
+                        <li
+                          key={tag}
+                          className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800 dark:bg-indigo-900/60 dark:text-indigo-200"
+                        >
+                          {tag}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               </li>
             ))}
