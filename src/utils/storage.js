@@ -5,6 +5,7 @@ import {
   isValidExerciseEntries,
   isValidExerciseGoal,
 } from './exerciseUtils'
+import { MOOD_TAGS } from './moodHelpers'
 
 const STORAGE_KEY = 'healthTrackingData'
 const FILE_HANDLE_KEY = 'healthTrackingFileHandle'
@@ -23,6 +24,10 @@ export function isValidMoodEntries(entries) {
     && entry.timestamp !== undefined
     && entry.timestamp !== null
     && entry.timestamp !== ''
+    && (entry.note === undefined || (typeof entry.note === 'string' && entry.note.length <= 500))
+    && (entry.tags === undefined || (
+      Array.isArray(entry.tags) && entry.tags.every((tag) => MOOD_TAGS.includes(tag))
+    ))
   ))
 }
 

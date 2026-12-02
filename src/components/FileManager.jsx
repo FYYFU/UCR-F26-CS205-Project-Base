@@ -330,7 +330,9 @@ function FileManager() {
       "mood": 4,
       "timestamp": "2024-01-15T12:00:00.000Z",
       "time": "12:00 PM",
-      "date": "1/15/2024"
+      "date": "1/15/2024",
+      "note": "Felt good after a walk",
+      "tags": ["Exercise", "Outdoors"]
     }
   ],
   "sleepEntries": [
