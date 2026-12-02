@@ -9,49 +9,66 @@ import {
 const STORAGE_KEY = 'healthTrackingData'
 const FILE_HANDLE_KEY = 'healthTrackingFileHandle'
 
+export function isValidMoodEntries(entries) {
+  return Array.isArray(entries) && entries.every((entry) => (
+    entry
+    && typeof entry === 'object'
+    && !Array.isArray(entry)
+    && Number.isInteger(entry.mood)
+    && entry.mood >= 1
+    && entry.mood <= 5
+    && entry.id !== undefined
+    && entry.id !== null
+    && entry.id !== ''
+    && entry.timestamp !== undefined
+    && entry.timestamp !== null
+    && entry.timestamp !== ''
+  ))
+}
+
+export function normalizeData(data) {
+  const source = data && typeof data === 'object' && !Array.isArray(data) ? data : {}
+  const moodIsValid = source.moodEntries === undefined || isValidMoodEntries(source.moodEntries)
+  const sleepIsValid = source.sleepEntries === undefined || isValidSleepEntries(source.sleepEntries)
+  const waterIsValid = source.waterEntries === undefined || isValidWaterEntries(source.waterEntries)
+  const exerciseIsValid = source.exerciseEntries === undefined
+    || isValidExerciseEntries(source.exerciseEntries)
+
+  if (!moodIsValid) {
+    console.error('Invalid mood records; ignoring mood data.')
+  }
+  if (!sleepIsValid) {
+    console.error('Invalid sleep records; ignoring sleep data.')
+  }
+  if (!waterIsValid) {
+    console.error('Invalid water records; ignoring water data.')
+  }
+  if (!exerciseIsValid) {
+    console.error('Invalid exercise records; ignoring exercise data.')
+  }
+
+  return {
+    moodEntries: moodIsValid ? source.moodEntries || [] : [],
+    sleepEntries: sleepIsValid ? source.sleepEntries || [] : [],
+    waterEntries: waterIsValid ? source.waterEntries || [] : [],
+    waterGoal: isValidWaterGoal(source.waterGoal) ? source.waterGoal : DEFAULT_WATER_GOAL,
+    exerciseEntries: exerciseIsValid ? source.exerciseEntries || [] : [],
+    exerciseGoalMinutes: isValidExerciseGoal(source.exerciseGoalMinutes)
+      ? source.exerciseGoalMinutes
+      : DEFAULT_EXERCISE_GOAL_MINUTES,
+  }
+}
+
 export function loadData() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
     if (stored) {
-      const data = JSON.parse(stored)
-      const sleepDataIsValid = data.sleepEntries === undefined || isValidSleepEntries(data.sleepEntries)
-      const sleepEntries = sleepDataIsValid ? data.sleepEntries || [] : []
-      if (!sleepDataIsValid) {
-        console.error('Invalid sleep records in localStorage; ignoring sleep data.')
-      }
-      const waterDataIsValid = data.waterEntries === undefined || isValidWaterEntries(data.waterEntries)
-      const waterEntries = waterDataIsValid ? data.waterEntries || [] : []
-      if (!waterDataIsValid) {
-        console.error('Invalid water records in localStorage; ignoring water data.')
-      }
-      const exerciseDataIsValid = data.exerciseEntries === undefined
-        || isValidExerciseEntries(data.exerciseEntries)
-      const exerciseEntries = exerciseDataIsValid ? data.exerciseEntries || [] : []
-      if (!exerciseDataIsValid) {
-        console.error('Invalid exercise records in localStorage; ignoring exercise data.')
-      }
-      return {
-        moodEntries: data.moodEntries || [],
-        sleepEntries,
-        waterEntries,
-        waterGoal: isValidWaterGoal(data.waterGoal) ? data.waterGoal : DEFAULT_WATER_GOAL,
-        exerciseEntries,
-        exerciseGoalMinutes: isValidExerciseGoal(data.exerciseGoalMinutes)
-          ? data.exerciseGoalMinutes
-          : DEFAULT_EXERCISE_GOAL_MINUTES,
-      }
+      return normalizeData(JSON.parse(stored))
     }
   } catch (error) {
     console.error('Error loading from localStorage:', error)
   }
-  return {
-    moodEntries: [],
-    sleepEntries: [],
-    waterEntries: [],
-    waterGoal: DEFAULT_WATER_GOAL,
-    exerciseEntries: [],
-    exerciseGoalMinutes: DEFAULT_EXERCISE_GOAL_MINUTES,
-  }
+  return normalizeData()
 }
 
 export function saveData(
