@@ -8,6 +8,7 @@ const tabs = [
   { id: 'history', label: 'History', component: lazy(() => import('./components/HistoryView')) },
   { id: 'calendar', label: 'Mood Calendar', component: lazy(() => import('./modules/MoodCalendar')) },
   { id: 'statistics', label: 'Statistics', component: lazy(() => import('./modules/StatisticsDashboard')) },
+  { id: 'insights', label: 'Insights', component: lazy(() => import('./modules/InsightsDashboard')) },
   { id: 'sleep', label: 'Sleep', component: lazy(() => import('./modules/SleepTracker')) },
   { id: 'water', label: 'Water', component: lazy(() => import('./modules/WaterTracker')) },
   { id: 'exercise', label: 'Exercise', component: lazy(() => import('./modules/ExerciseTracker')) },
