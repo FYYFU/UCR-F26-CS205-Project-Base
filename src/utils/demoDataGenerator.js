@@ -1,6 +1,10 @@
 import { getMoodDateKey } from './moodCalendar'
 import { calculateSleepDuration } from './sleepHelpers'
-import { toMilliliters } from './waterUtils'
+import {
+  DEFAULT_WATER_GOAL,
+  fromMilliliters,
+  toMilliliters,
+} from './waterUtils'
 import { MOOD_TAGS } from './moodHelpers'
 
 const ALLOWED_RANGES = [7, 30, 60, 90]
@@ -63,6 +67,11 @@ export function createDemoData(days, existingData, today = new Date()) {
   }
 
   const currentDay = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const waterGoal = existingData.waterGoal || DEFAULT_WATER_GOAL
+  const waterGoalOunces = fromMilliliters(
+    toMilliliters(waterGoal.amount, waterGoal.unit),
+    'oz',
+  )
   for (let daysAgo = days; daysAgo >= 1; daysAgo -= 1) {
     const date = new Date(currentDay)
     date.setDate(currentDay.getDate() - daysAgo)
@@ -148,9 +157,18 @@ export function createDemoData(days, existingData, today = new Date()) {
     }
 
     if (!existingData.waterEntries.some((entry) => entry?.isDemo && entry.date === dateKey)) {
-      const waterIntakes = [8, 12, 12, 16].map((baseAmount) => (
-        baseAmount + (random() < 0.25 ? 4 : 0)
-      ))
+      const waterRandom = createRandom(`${dateKey}-health-demo-water`)
+      const meetsGoal = waterRandom() < 0.75
+      const dailyTotal = waterGoalOunces * (
+        meetsGoal
+          ? 1 + waterRandom() * 0.15
+          : 0.65 + waterRandom() * 0.15
+      )
+      const portions = [8, 12, 12, 16].map(
+        (portion) => portion * (0.9 + random() * 0.2),
+      )
+      const portionTotal = portions.reduce((total, portion) => total + portion, 0)
+      const waterIntakes = portions.map((portion) => (dailyTotal * portion) / portionTotal)
       const waterTimes = [8, 11, 14, 18]
       waterIntakes.forEach((amount, index) => {
         const timestamp = createDate(year, month, day, waterTimes[index], Math.floor(random() * 45))
