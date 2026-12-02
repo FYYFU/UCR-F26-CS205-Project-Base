@@ -7,6 +7,7 @@ function FileManager() {
     moodEntries,
     sleepEntries,
     waterEntries,
+    waterGoal,
     exerciseEntries,
     exportData,
     importData,
@@ -109,6 +110,7 @@ function FileManager() {
       moodEntries,
       sleepEntries,
       waterEntries,
+      waterGoal,
       exerciseEntries,
     })
     const counts = Object.values(generated).map((entries) => entries.length)
