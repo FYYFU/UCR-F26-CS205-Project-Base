@@ -1,6 +1,7 @@
 import { getMoodDateKey } from './moodCalendar'
 import { calculateSleepDuration } from './sleepHelpers'
 import { toMilliliters } from './waterUtils'
+import { MOOD_TAGS } from './moodHelpers'
 
 const ALLOWED_RANGES = [7, 30, 60, 90]
 const MOOD_RATINGS = [1, 2, 3, 4, 5]
@@ -71,21 +72,56 @@ export function createDemoData(days, existingData, today = new Date()) {
     const dateKey = `${year}-${padTime(month + 1)}-${padTime(day)}`
     const dateText = toMoodDateString(date)
     const random = createRandom(`${dateKey}-health-demo`)
+    const moodRandom = createRandom(`${dateKey}-health-demo-mood`)
     const moodTrend = Math.sin(daysAgo / 5) * 0.8 + Math.cos(daysAgo / 13) * 0.4
 
     if (!existingData.moodEntries.some((entry) => entry?.isDemo && getMoodDateKey(entry) === dateKey)) {
+      const previousDate = new Date(date)
+      previousDate.setDate(previousDate.getDate() - 1)
+      const previousDateKey = `${previousDate.getFullYear()}-${padTime(previousDate.getMonth() + 1)}-${padTime(previousDate.getDate())}`
+      const previousSleep = [...generated.sleepEntries, ...existingData.sleepEntries]
+        .find((entry) => entry?.date === previousDateKey)
+      let previousSleepHours = Number(previousSleep?.durationHours)
+      if (!Number.isFinite(previousSleepHours) || previousSleepHours <= 0) {
+        const sleepRandom = createRandom(`${previousDateKey}-health-demo`)
+        const previousDaysAgo = Math.round((currentDay - new Date(previousDate.getFullYear(), previousDate.getMonth(), previousDate.getDate())) / 86400000)
+        if (!existingData.moodEntries.some((entry) => entry?.isDemo && getMoodDateKey(entry) === previousDateKey)) {
+          for (let index = 0; index < 4; index += 1) sleepRandom()
+        }
+        sleepRandom()
+        previousSleepHours = 6.4 + sleepRandom() * 2.5 + Math.sin(previousDaysAgo / 8) * 0.25
+      }
+      const isWorkoutDay = [1, 3, 5, 6].includes(date.getDay())
+      // Preserve the original random sequence used by sleep, water, and exercise generation.
+      if (!existingData.moodEntries.some((entry) => entry?.isDemo && getMoodDateKey(entry) === dateKey)) {
+        for (let index = 0; index < 4; index += 1) random()
+      }
       for (const hour of [9, 20]) {
+        const moodScore = 3
+          + moodTrend * 0.25
+          + (previousSleepHours - 7) * 0.55
+          + (isWorkoutDay ? 0.65 : 0)
+          + (moodRandom() - 0.5) * 0.9
         const mood = MOOD_RATINGS[Math.min(
           MOOD_RATINGS.length - 1,
-          Math.max(0, Math.round(3 + moodTrend + random() * 1.8 - 0.9) - 1),
+          Math.max(0, Math.round(moodScore) - 1),
         )]
-        const timestamp = createDate(year, month, day, hour, Math.floor(random() * 60))
+        const timestamp = createDate(year, month, day, hour, Math.floor(moodRandom() * 60))
+        const tagCount = 1 + Math.floor(moodRandom() * 3)
+        const tags = []
+        while (tags.length < tagCount) {
+          const tag = MOOD_TAGS[Math.floor(moodRandom() * MOOD_TAGS.length)]
+          if (!tags.includes(tag)) tags.push(tag)
+        }
+        const notes = ['Had a productive day', 'Enjoyed some downtime', 'Spent time outdoors']
         generated.moodEntries.push({
           id: createId(),
           mood,
           timestamp: timestamp.toISOString(),
           date: dateText,
           time: timestamp.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+          tags,
+          ...(moodRandom() < 0.18 ? { note: notes[Math.floor(moodRandom() * notes.length)] } : {}),
           isDemo: true,
         })
       }
