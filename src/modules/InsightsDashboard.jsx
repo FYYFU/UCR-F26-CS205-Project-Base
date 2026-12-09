@@ -94,7 +94,7 @@ function CorrelationChart({
 
 function InsightsDashboard() {
   const { moodEntries, sleepEntries, waterEntries, exerciseEntries } = useHealthData()
-  const [includeDemo, setIncludeDemo] = useState(true)
+  const [includeDemo, setIncludeDemo] = useState(false)
   const insights = useMemo(() => calculateCorrelations({
     moodEntries,
     sleepEntries,
@@ -124,13 +124,16 @@ function InsightsDashboard() {
               onChange={(event) => setIncludeDemo(event.target.checked)}
               className="h-4 w-4 rounded border-gray-300 accent-indigo-600 focus:ring-indigo-500 dark:border-slate-600 dark:bg-slate-900"
             />
-            Include demo data
+            Include simulated demo data
           </label>
         </div>
         <p className="mt-3 text-sm text-gray-500 dark:text-slate-400">
           {insights.overallMood === null
             ? 'Add mood entries to start exploring your data.'
-            : `Overall average mood: ${insights.overallMood.toFixed(2)} / 5${includeDemo ? ' · Demo data included' : ' · Demo data excluded'}. Correlation describes association, not cause.`}
+            : `Overall average mood: ${insights.overallMood.toFixed(2)} / 5${includeDemo ? ' · Simulated demo data included' : ' · Simulated demo data excluded'}.`}
+        </p>
+        <p className="mt-2 text-sm text-gray-500 dark:text-slate-400">
+          Demo entries are simulated, not personal records, and are excluded by default. Exercise dates without a workout log count as zero; sleep and water correlations use only days with matching records. Correlation shows association, not causation.
         </p>
       </section>
 

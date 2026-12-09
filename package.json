@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "test": "node --loader ./tests/resolve-loader.js --test",
     "preview": "vite preview",
     "android:sync": "npm run build && npx cap sync android"
   },

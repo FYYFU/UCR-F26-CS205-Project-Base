@@ -217,3 +217,7 @@ export function createDemoData(days, existingData, today = new Date()) {
 
   return generated
 }
+
+export function removeDemoEntries(entries) {
+  return entries.filter((entry) => !entry.isDemo)
+}

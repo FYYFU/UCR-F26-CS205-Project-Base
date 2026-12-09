@@ -71,6 +71,27 @@ export function isValidImportData(data) {
     && (data.exerciseGoalMinutes === undefined || isValidExerciseGoal(data.exerciseGoalMinutes))
 }
 
+export function importHealthData(currentData, importedData) {
+  if (typeof importedData === 'string') {
+    try {
+      importedData = JSON.parse(importedData)
+    } catch (error) {
+      if (error instanceof SyntaxError) {
+        return { imported: false, data: currentData }
+      }
+      throw error
+    }
+  }
+  if (!isValidImportData(importedData)) {
+    return { imported: false, data: currentData }
+  }
+  return { imported: true, data: normalizeData(importedData) }
+}
+
+export function serializeHealthData(data, exportedAt = new Date()) {
+  return JSON.stringify({ ...data, exportedAt: exportedAt.toISOString() }, null, 2)
+}
+
 export function normalizeData(data) {
   const source = data && typeof data === 'object' && !Array.isArray(data) ? data : {}
   const moodIsValid = source.moodEntries === undefined || isValidMoodEntries(source.moodEntries)

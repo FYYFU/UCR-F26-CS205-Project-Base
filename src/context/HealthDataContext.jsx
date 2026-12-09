@@ -1,10 +1,11 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import {
-  isValidImportData,
+  importHealthData,
   loadData,
-  normalizeData,
   saveData,
+  serializeHealthData,
 } from '../utils/storage'
+import { removeDemoEntries } from '../utils/demoDataGenerator'
 import { createFile, openFile, writeFile, readFile } from '../utils/fileOperations'
 import { DEFAULT_WATER_GOAL } from '../utils/waterUtils'
 import { DEFAULT_EXERCISE_GOAL_MINUTES } from '../utils/exerciseUtils'
@@ -188,28 +189,35 @@ export function HealthDataProvider({ children }) {
   }
 
   const removeDemoData = () => {
-    setMoodEntries((entries) => entries.filter((entry) => !entry.isDemo))
-    setSleepEntries((entries) => entries.filter((entry) => !entry.isDemo))
-    setWaterEntries((entries) => entries.filter((entry) => !entry.isDemo))
-    setExerciseEntries((entries) => entries.filter((entry) => !entry.isDemo))
+    setMoodEntries(removeDemoEntries)
+    setSleepEntries(removeDemoEntries)
+    setWaterEntries(removeDemoEntries)
+    setExerciseEntries(removeDemoEntries)
   }
 
   const exportData = () => {
-    const data = {
+    return serializeHealthData({
       moodEntries,
       sleepEntries,
       waterEntries,
       waterGoal,
       exerciseEntries,
       exerciseGoalMinutes,
-      exportedAt: new Date().toISOString(),
-    }
-    return JSON.stringify(data, null, 2)
+    })
   }
 
   const applyImportedData = (data) => {
-    if (!isValidImportData(data)) return false
-    const normalized = normalizeData(data)
+    const currentData = {
+      moodEntries,
+      sleepEntries,
+      waterEntries,
+      waterGoal,
+      exerciseEntries,
+      exerciseGoalMinutes,
+    }
+    const result = importHealthData(currentData, data)
+    if (!result.imported) return false
+    const normalized = result.data
     setMoodEntries(normalized.moodEntries)
     setSleepEntries(normalized.sleepEntries)
     setWaterEntries(normalized.waterEntries)
@@ -221,7 +229,7 @@ export function HealthDataProvider({ children }) {
 
   const importData = (jsonString) => {
     try {
-      return applyImportedData(JSON.parse(jsonString))
+      return applyImportedData(jsonString)
     } catch (error) {
       console.error('Error importing data:', error)
       return false

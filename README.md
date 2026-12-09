@@ -60,6 +60,17 @@ npm run build
 
 The built files will be in the `dist` directory.
 
+### Running tests
+
+Run the lightweight utility regression suite with Node.js's built-in test runner:
+
+```bash
+npm test
+```
+
+Tests cover tracker validation and calculations, calendar/statistics boundaries,
+correlation assumptions, streaks, demo data, and JSON import/export integrity.
+
 ## Data storage and dependency notes
 
 Health records and theme preferences are stored in browser `localStorage`. This is
