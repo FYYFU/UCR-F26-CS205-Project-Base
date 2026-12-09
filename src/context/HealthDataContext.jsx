@@ -1,23 +1,13 @@
 import { createContext, useContext, useState, useEffect, useRef } from 'react'
 import {
-  isValidMoodEntries,
+  isValidImportData,
   loadData,
   normalizeData,
   saveData,
-  saveFileHandleInfo,
 } from '../utils/storage'
 import { createFile, openFile, writeFile, readFile } from '../utils/fileOperations'
-import { isValidSleepEntries } from '../utils/sleepHelpers'
-import {
-  DEFAULT_WATER_GOAL,
-  isValidWaterEntries,
-  isValidWaterGoal,
-} from '../utils/waterUtils'
-import {
-  DEFAULT_EXERCISE_GOAL_MINUTES,
-  isValidExerciseEntries,
-  isValidExerciseGoal,
-} from '../utils/exerciseUtils'
+import { DEFAULT_WATER_GOAL } from '../utils/waterUtils'
+import { DEFAULT_EXERCISE_GOAL_MINUTES } from '../utils/exerciseUtils'
 
 const HealthDataContext = createContext()
 
@@ -31,7 +21,16 @@ export function HealthDataProvider({ children }) {
   const [isLoaded, setIsLoaded] = useState(false)
   const [fileHandle, setFileHandle] = useState(null)
   const [fileStatus, setFileStatus] = useState('none') // 'none', 'saving', 'saved', 'error'
+  const [storageFailed, setStorageFailed] = useState(false)
   const fileHandleRef = useRef(null)
+  const fileSaveQueueRef = useRef(Promise.resolve())
+  const fileSaveRequestRef = useRef(0)
+
+  useEffect(() => {
+    const reportFailure = () => setStorageFailed(true)
+    window.addEventListener('health-storage-failure', reportFailure)
+    return () => window.removeEventListener('health-storage-failure', reportFailure)
+  }, [])
 
   // Load data on startup
   useEffect(() => {
@@ -52,14 +51,14 @@ export function HealthDataProvider({ children }) {
   // Auto-save to localStorage and file when data changes
   useEffect(() => {
     if (isLoaded) {
-      saveData(
+      setStorageFailed(!saveData(
         moodEntries,
         sleepEntries,
         waterEntries,
         waterGoal,
         exerciseEntries,
         exerciseGoalMinutes,
-      )
+      ))
       saveToFile()
     }
   }, [moodEntries, sleepEntries, waterEntries, waterGoal, exerciseEntries, exerciseGoalMinutes, isLoaded])
@@ -68,23 +67,33 @@ export function HealthDataProvider({ children }) {
     const handle = fileHandleRef.current
     if (!handle) return
 
+    const requestId = fileSaveRequestRef.current + 1
+    fileSaveRequestRef.current = requestId
     setFileStatus('saving')
-    const success = await writeFile(handle, {
+    const data = {
       moodEntries,
       sleepEntries,
       waterEntries,
       waterGoal,
       exerciseEntries,
       exerciseGoalMinutes,
-      lastSaved: new Date().toISOString()
-    })
-    
+      lastSaved: new Date().toISOString(),
+    }
+    const save = fileSaveQueueRef.current.then(() => writeFile(handle, data))
+    fileSaveQueueRef.current = save
+    const success = await save
+    if (requestId !== fileSaveRequestRef.current) return
+
     if (success) {
       setFileStatus('saved')
-      setTimeout(() => setFileStatus('none'), 2000)
+      setTimeout(() => {
+        if (requestId === fileSaveRequestRef.current) setFileStatus('none')
+      }, 2000)
     } else {
       setFileStatus('error')
-      setTimeout(() => setFileStatus('none'), 3000)
+      setTimeout(() => {
+        if (requestId === fileSaveRequestRef.current) setFileStatus('none')
+      }, 3000)
     }
   }
 
@@ -93,7 +102,6 @@ export function HealthDataProvider({ children }) {
     if (handle) {
       fileHandleRef.current = handle
       setFileHandle(handle)
-      saveFileHandleInfo(handle)
       await saveToFile()
       return true
     }
@@ -103,29 +111,13 @@ export function HealthDataProvider({ children }) {
   async function loadFromFile() {
     const handle = await openFile()
     if (handle) {
+      const read = fileSaveQueueRef.current.then(() => readFile(handle))
+      fileSaveQueueRef.current = read.then(() => undefined)
+      const data = await read
+      if (!applyImportedData(data)) return false
       fileHandleRef.current = handle
       setFileHandle(handle)
-      saveFileHandleInfo(handle)
-      
-      const data = await readFile(handle)
-      if (data && isValidMoodEntries(data.moodEntries)) {
-        const normalized = normalizeData(data)
-        setMoodEntries(normalized.moodEntries)
-        setSleepEntries(normalized.sleepEntries)
-        setWaterEntries(normalized.waterEntries)
-        setWaterGoalState(normalized.waterGoal)
-        setExerciseEntries(normalized.exerciseEntries)
-        setExerciseGoalMinutesState(normalized.exerciseGoalMinutes)
-        saveData(
-          normalized.moodEntries,
-          normalized.sleepEntries,
-          normalized.waterEntries,
-          normalized.waterGoal,
-          normalized.exerciseEntries,
-          normalized.exerciseGoalMinutes,
-        )
-        return true
-      }
+      return true
     }
     return false
   }
@@ -136,10 +128,6 @@ export function HealthDataProvider({ children }) {
 
   const deleteMoodEntry = (id) => {
     setMoodEntries((entries) => entries.filter((entry) => entry.id !== id))
-  }
-
-  const setAllData = (moodEntries) => {
-    setMoodEntries(moodEntries)
   }
 
   const addSleepEntry = (entry) => {
@@ -219,25 +207,21 @@ export function HealthDataProvider({ children }) {
     return JSON.stringify(data, null, 2)
   }
 
+  const applyImportedData = (data) => {
+    if (!isValidImportData(data)) return false
+    const normalized = normalizeData(data)
+    setMoodEntries(normalized.moodEntries)
+    setSleepEntries(normalized.sleepEntries)
+    setWaterEntries(normalized.waterEntries)
+    setWaterGoalState(normalized.waterGoal)
+    setExerciseEntries(normalized.exerciseEntries)
+    setExerciseGoalMinutesState(normalized.exerciseGoalMinutes)
+    return true
+  }
+
   const importData = (jsonString) => {
     try {
-      const data = JSON.parse(jsonString)
-      if (isValidMoodEntries(data.moodEntries)
-        && (data.sleepEntries === undefined || isValidSleepEntries(data.sleepEntries))
-        && (data.waterEntries === undefined || isValidWaterEntries(data.waterEntries))
-        && (data.waterGoal === undefined || isValidWaterGoal(data.waterGoal))
-        && (data.exerciseEntries === undefined || isValidExerciseEntries(data.exerciseEntries))
-        && (data.exerciseGoalMinutes === undefined || isValidExerciseGoal(data.exerciseGoalMinutes))) {
-        const normalized = normalizeData(data)
-        setMoodEntries(normalized.moodEntries)
-        setSleepEntries(normalized.sleepEntries)
-        setWaterEntries(normalized.waterEntries)
-        setWaterGoalState(normalized.waterGoal)
-        setExerciseEntries(normalized.exerciseEntries)
-        setExerciseGoalMinutesState(normalized.exerciseGoalMinutes)
-        return true
-      }
-      return false
+      return applyImportedData(JSON.parse(jsonString))
     } catch (error) {
       console.error('Error importing data:', error)
       return false
@@ -270,11 +254,11 @@ export function HealthDataProvider({ children }) {
         removeDemoData,
         exportData,
         importData,
-        setAllData,
         setupFileHandle,
         loadFromFile,
         fileHandle,
         fileStatus,
+        storageFailed,
       }}
     >
       {children}

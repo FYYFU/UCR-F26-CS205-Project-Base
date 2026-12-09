@@ -11,6 +11,7 @@ import {
   toKilometers,
 } from '../utils/exerciseUtils'
 import DemoBadge from '../components/DemoBadge'
+import { createUniqueId } from '../utils/helpers'
 
 function formatNumber(value) {
   return Number(value.toFixed(1)).toLocaleString(undefined, { maximumFractionDigits: 1 })
@@ -23,14 +24,6 @@ function displayDate(dateString) {
     month: 'short',
     day: 'numeric',
   })
-}
-
-function createUniqueId(entries) {
-  let id = Date.now()
-  while (entries.some((entry) => entry.id === id)) {
-    id += 1
-  }
-  return id
 }
 
 const NEW_ENTRY = () => ({
@@ -82,7 +75,8 @@ function ExerciseTracker() {
 
   const sortedEntries = useMemo(
     () => [...exerciseEntries].sort((a, b) => (
-      b.date.localeCompare(a.date) || b.id - a.id
+      b.date.localeCompare(a.date)
+      || String(b.id).localeCompare(String(a.id), undefined, { numeric: true })
     )),
     [exerciseEntries],
   )
@@ -344,6 +338,7 @@ function ExerciseTracker() {
               id="exercise-notes"
               value={form.notes}
               onChange={(event) => updateForm('notes', event.target.value)}
+              maxLength={500}
               rows={3}
               className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-900 focus:ring-2 focus:ring-indigo-500 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
             />

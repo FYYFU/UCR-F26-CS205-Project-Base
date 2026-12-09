@@ -60,6 +60,24 @@ npm run build
 
 The built files will be in the `dist` directory.
 
+## Data storage and dependency notes
+
+Health records and theme preferences are stored in browser `localStorage`. This is
+device- and browser-specific, can be cleared by the browser or user, and is not
+encrypted. Exported JSON files are also unencrypted and may contain sensitive
+health information; keep them somewhere private. The app has no cloud backup or
+cross-device synchronization.
+
+The current development dependency audit reports vulnerabilities in Vite
+(`5.4.21`, affected versions through `6.4.3`), esbuild (`0.21.5`, affected
+versions through `0.24.2`), and tar (`7.5.24`, affected versions through
+`8.0.1`). The Vite/esbuild advisory concerns requests and responses to the local
+development server; tar advisories include archive extraction path traversal
+and denial-of-service risks. These are development-tool dependencies; the
+production dependency audit reports zero vulnerabilities. The upgrades offered
+by the audit were not applied because the Vite fix requires a major-version
+change. Review compatible dependency updates before future development.
+
 ---
 
 ## Android app

@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react'
 import { HealthDataProvider } from './context/HealthDataContext'
 import ThemeSettings from './components/ThemeSettings'
 import { ThemeProvider } from './context/ThemeContext'
+import { useHealthData } from './context/HealthDataContext'
 
 const tabs = [
   { id: 'dashboard', label: 'Dashboard', component: lazy(() => import('./components/DashboardTab')) },
@@ -16,13 +17,26 @@ const tabs = [
 ]
 
 function AppContent() {
-  const [activeTab, setActiveTab] = useState('dashboard')
-  const ActiveTab = tabs.find((tab) => tab.id === activeTab)?.component
-
   return (
     <HealthDataProvider>
+      <AppView />
+    </HealthDataProvider>
+  )
+}
+
+function AppView() {
+  const [activeTab, setActiveTab] = useState('dashboard')
+  const ActiveTab = tabs.find((tab) => tab.id === activeTab)?.component
+  const { storageFailed } = useHealthData()
+
+  return (
       <div className="min-h-screen bg-gradient-to-br from-indigo-50 to-indigo-100 transition-colors dark:from-slate-950 dark:to-slate-900">
         <div className="container mx-auto px-4 py-6 sm:py-8 max-w-7xl">
+          {storageFailed && (
+            <p className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200" role="alert">
+              Your data could not be saved to browser storage. Export a JSON backup before leaving this page.
+            </p>
+          )}
           <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <h1 className="text-3xl sm:text-4xl font-bold text-gray-800 dark:text-slate-100 mb-2">
@@ -58,7 +72,6 @@ function AppContent() {
           </Suspense>
         </div>
       </div>
-    </HealthDataProvider>
   )
 }
 

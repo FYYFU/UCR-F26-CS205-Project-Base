@@ -3,6 +3,7 @@ import { useHealthData } from '../context/HealthDataContext'
 import { calculateSleepDuration, formatSleepDate, getLocalDateString } from '../utils/sleepHelpers'
 import SleepGraph from '../components/SleepGraph'
 import DemoBadge from '../components/DemoBadge'
+import { createUniqueId } from '../utils/helpers'
 
 const EMPTY_FORM = {
   date: getLocalDateString(),
@@ -72,7 +73,7 @@ function SleepTracker() {
     }
 
     const record = {
-      id: editingId ?? Date.now(),
+      id: editingId ?? createUniqueId(sleepEntries),
       date: form.date,
       bedtime: form.bedtime,
       wakeTime: form.wakeTime,

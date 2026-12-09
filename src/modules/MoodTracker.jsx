@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useHealthData } from '../context/HealthDataContext'
-import { getTodayFormatted } from '../utils/helpers'
+import { createUniqueId, getTodayFormatted } from '../utils/helpers'
 import { MOOD_TAGS } from '../utils/moodHelpers'
 import DemoBadge from '../components/DemoBadge'
 
@@ -34,7 +34,7 @@ function MoodTracker() {
     const now = new Date()
 
     const newEntry = {
-      id: Date.now(),
+      id: createUniqueId(moodEntries),
       mood: selectedMood,
       timestamp: now.toISOString(),
       date: getTodayFormatted(),
@@ -50,7 +50,7 @@ function MoodTracker() {
   }
 
   const latestEntry = moodEntries.length > 0
-    ? [...moodEntries].sort((a, b) => b.id - a.id)[0]
+    ? [...moodEntries].sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))[0]
     : null
 
   return (
@@ -160,7 +160,7 @@ function MoodTracker() {
           </p>
         ) : (
           [...moodEntries]
-            .sort((a, b) => b.id - a.id)
+            .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
             .map((entry) => (
               <div
                 key={entry.id}
