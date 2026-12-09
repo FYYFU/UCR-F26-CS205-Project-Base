@@ -6,29 +6,69 @@ import {
   isValidExerciseGoal,
 } from './exerciseUtils'
 import { MOOD_TAGS } from './moodHelpers'
+import { isValidDateString } from './waterUtils'
+import { isValidRecordId, reportStorageFailure } from './helpers'
 
 const STORAGE_KEY = 'healthTrackingData'
-const FILE_HANDLE_KEY = 'healthTrackingFileHandle'
+const TIMESTAMP_PATTERN = /^(\d{4}-\d{2}-\d{2})T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:(?:0\d|1[0-3]):[0-5]\d|14:00))$/
 
 export function isValidMoodEntries(entries) {
-  return Array.isArray(entries) && entries.every((entry) => (
-    entry
-    && typeof entry === 'object'
-    && !Array.isArray(entry)
-    && Number.isInteger(entry.mood)
-    && entry.mood >= 1
-    && entry.mood <= 5
-    && entry.id !== undefined
-    && entry.id !== null
-    && entry.id !== ''
-    && entry.timestamp !== undefined
-    && entry.timestamp !== null
-    && entry.timestamp !== ''
-    && (entry.note === undefined || (typeof entry.note === 'string' && entry.note.length <= 500))
-    && (entry.tags === undefined || (
-      Array.isArray(entry.tags) && entry.tags.every((tag) => MOOD_TAGS.includes(tag))
-    ))
-  ))
+  if (!Array.isArray(entries)) return false
+
+  const ids = new Set()
+  return entries.every((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return false
+    const timestampMatch = typeof entry.timestamp === 'string'
+      ? entry.timestamp.match(TIMESTAMP_PATTERN)
+      : null
+    const timestamp = timestampMatch ? Date.parse(entry.timestamp) : NaN
+    const timestampIsValid = timestampMatch
+      && isValidDateString(timestampMatch[1])
+      && Number.isFinite(timestamp)
+    const tagsAreValid = entry.tags === undefined || (
+      Array.isArray(entry.tags)
+      && entry.tags.length <= MOOD_TAGS.length
+      && new Set(entry.tags).size === entry.tags.length
+      && entry.tags.every((tag) => MOOD_TAGS.includes(tag))
+    )
+    const id = String(entry.id)
+
+    if (!isValidRecordId(entry.id)
+      || ids.has(id)
+      || !Number.isInteger(entry.mood)
+      || entry.mood < 1
+      || entry.mood > 5
+      || !timestampIsValid
+      || timestamp > Date.now()
+      || (entry.date !== undefined && (
+        typeof entry.date !== 'string' || entry.date.length === 0 || entry.date.length > 100
+      ))
+      || (entry.time !== undefined && (
+        typeof entry.time !== 'string' || entry.time.length === 0 || entry.time.length > 100
+      ))
+      || (entry.note !== undefined && (
+        typeof entry.note !== 'string' || entry.note.length > 500
+      ))
+      || !tagsAreValid
+      || (entry.isDemo !== undefined && typeof entry.isDemo !== 'boolean')) {
+      return false
+    }
+
+    ids.add(id)
+    return true
+  })
+}
+
+export function isValidImportData(data) {
+  return data !== null
+    && typeof data === 'object'
+    && !Array.isArray(data)
+    && isValidMoodEntries(data.moodEntries)
+    && (data.sleepEntries === undefined || isValidSleepEntries(data.sleepEntries))
+    && (data.waterEntries === undefined || isValidWaterEntries(data.waterEntries))
+    && (data.waterGoal === undefined || isValidWaterGoal(data.waterGoal))
+    && (data.exerciseEntries === undefined || isValidExerciseEntries(data.exerciseEntries))
+    && (data.exerciseGoalMinutes === undefined || isValidExerciseGoal(data.exerciseGoalMinutes))
 }
 
 export function normalizeData(data) {
@@ -65,13 +105,20 @@ export function normalizeData(data) {
 }
 
 export function loadData() {
+  let stored
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored) {
-      return normalizeData(JSON.parse(stored))
-    }
+    stored = localStorage.getItem(STORAGE_KEY)
   } catch (error) {
     console.error('Error loading from localStorage:', error)
+    reportStorageFailure()
+    return normalizeData()
+  }
+  if (stored) {
+    try {
+      return normalizeData(JSON.parse(stored))
+    } catch (error) {
+      console.error('Error parsing saved health data:', error)
+    }
   }
   return normalizeData()
 }
@@ -94,21 +141,9 @@ export function saveData(
       exerciseGoalMinutes,
     }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+    return true
   } catch (error) {
     console.error('Error saving to localStorage:', error)
-  }
-}
-
-export function saveFileHandleInfo(fileHandle) {
-  const info = { name: fileHandle.name, kind: fileHandle.kind }
-  localStorage.setItem(FILE_HANDLE_KEY, JSON.stringify(info))
-}
-
-export function getFileHandleInfo() {
-  try {
-    const stored = localStorage.getItem(FILE_HANDLE_KEY)
-    return stored ? JSON.parse(stored) : null
-  } catch (error) {
-    return null
+    return false
   }
 }

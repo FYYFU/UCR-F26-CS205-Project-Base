@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useHealthData } from '../context/HealthDataContext'
 import { createDemoData } from '../utils/demoDataGenerator'
+import { supportsFileSystemAccess } from '../utils/fileOperations'
 
 function FileManager() {
   const {
@@ -23,6 +24,7 @@ function FileManager() {
   const [importSuccess, setImportSuccess] = useState(false)
   const [demoDays, setDemoDays] = useState('30')
   const [demoStatus, setDemoStatus] = useState('')
+  const [fileMessage, setFileMessage] = useState('')
   const fileInputRef = useRef(null)
   const demoRecordCount = [
     ...moodEntries,
@@ -30,6 +32,8 @@ function FileManager() {
     ...waterEntries,
     ...exerciseEntries,
   ].filter((entry) => entry?.isDemo).length
+  const hasExistingRecords = moodEntries.length + sleepEntries.length
+    + waterEntries.length + exerciseEntries.length > 0
 
   useEffect(() => {
     if (fileStatus === 'saved') {
@@ -47,11 +51,12 @@ function FileManager() {
     document.body.appendChild(a)
     a.click()
     document.body.removeChild(a)
-    URL.revokeObjectURL(url)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   const handleFileSelect = (e) => {
     const file = e.target.files[0]
+    e.target.value = ''
     if (file) {
       const reader = new FileReader()
       reader.onload = (event) => {
@@ -59,6 +64,7 @@ function FileManager() {
         setImportText(content)
         handleImport(content)
       }
+      reader.onerror = () => setImportError('Could not read the selected file.')
       reader.readAsText(file)
     }
   }
@@ -72,6 +78,12 @@ function FileManager() {
       return
     }
 
+    if (hasExistingRecords && !window.confirm(
+      'Importing will replace your existing tracking records. Continue?',
+    )) {
+      return
+    }
+
     const success = importData(jsonString)
     if (success) {
       setImportSuccess(true)
@@ -79,6 +91,24 @@ function FileManager() {
       setTimeout(() => setImportSuccess(false), 3000)
     } else {
       setImportError('Invalid data format. Please check your JSON structure.')
+    }
+  }
+
+  const handleLoadFromFile = async () => {
+    if (hasExistingRecords && !window.confirm(
+      'Loading will replace your existing tracking records. Continue?',
+    )) {
+      return
+    }
+    const success = await loadFromFile()
+    if (success) {
+      setFileMessage('')
+      setImportSuccess(true)
+      setTimeout(() => setImportSuccess(false), 3000)
+    } else {
+      setFileMessage(supportsFileSystemAccess()
+        ? 'The file could not be loaded or contains invalid data. Existing records were not changed.'
+        : 'Direct file loading is not supported in this browser. Use Select JSON File below instead.')
     }
   }
 
@@ -219,8 +249,13 @@ function FileManager() {
               onClick={async () => {
                 const success = await setupFileHandle()
                 if (success) {
+                  setFileMessage('')
                   setImportSuccess(true)
                   setTimeout(() => setImportSuccess(false), 3000)
+                } else if (!supportsFileSystemAccess()) {
+                  setFileMessage('Direct file auto-save is not supported in this browser. You can still use JSON export and import below.')
+                } else {
+                  setFileMessage('File setup was cancelled or could not be completed. JSON export and import are still available below.')
                 }
               }}
               className="flex-1 bg-indigo-600 text-white py-2 px-4 rounded-lg hover:bg-indigo-700 transition-colors font-medium"
@@ -228,18 +263,17 @@ function FileManager() {
               {fileHandle ? 'Change File Location' : 'Set Up File Now'}
             </button>
             <button
-              onClick={async () => {
-                const success = await loadFromFile()
-                if (success) {
-                  setImportSuccess(true)
-                  setTimeout(() => setImportSuccess(false), 3000)
-                }
-              }}
+              onClick={handleLoadFromFile}
               className="flex-1 bg-indigo-600 text-white py-2 px-4 rounded-lg hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-colors font-medium"
             >
               Load from File
             </button>
           </div>
+          {fileMessage && (
+            <p className="mt-2 text-sm text-amber-700 dark:text-amber-300" role="status">
+              {fileMessage}
+            </p>
+          )}
         </div>
 
         <div className="border-t border-gray-200 dark:border-slate-700 pt-4">
@@ -259,6 +293,9 @@ function FileManager() {
           <h3 className="text-lg font-medium text-gray-700 dark:text-slate-200 mb-2">Import Data</h3>
           <p className="text-sm text-gray-600 dark:text-slate-300 mb-3">
             Load data from a JSON file or paste JSON directly
+          </p>
+          <p className="mb-3 text-xs text-gray-500 dark:text-slate-400">
+            Imports that replace existing records require confirmation. Invalid files are rejected without changing your data.
           </p>
           
           <div className="mb-3">

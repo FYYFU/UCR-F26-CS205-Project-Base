@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import { reportStorageFailure } from '../utils/helpers'
 
 const ThemeContext = createContext()
 const THEME_STORAGE_KEY = 'health-tracking-theme'
@@ -99,7 +100,14 @@ export function getAccentPalette(hexColor, theme = 'light') {
 }
 
 function getInitialPreferences() {
-  const storedValue = localStorage.getItem(THEME_STORAGE_KEY)
+  let storedValue
+  try {
+    storedValue = localStorage.getItem(THEME_STORAGE_KEY)
+  } catch (error) {
+    console.error('Error loading theme preferences from localStorage:', error)
+    reportStorageFailure()
+    return DEFAULT_PREFERENCES
+  }
   if (storedValue === 'light' || storedValue === 'dark') {
     return { ...DEFAULT_PREFERENCES, appearanceMode: storedValue }
   }
@@ -163,7 +171,12 @@ export function ThemeProvider({ children }) {
     Object.entries(getAccentPalette(accentColor, theme)).forEach(([name, value]) => {
       root.style.setProperty(name, value)
     })
-    localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(preferences))
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, JSON.stringify(preferences))
+    } catch (error) {
+      console.error('Error saving theme preferences to localStorage:', error)
+      reportStorageFailure()
+    }
   }, [theme, accentColor, preferences])
 
   const setAppearanceMode = (appearanceMode) => {

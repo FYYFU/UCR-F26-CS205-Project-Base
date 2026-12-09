@@ -7,8 +7,13 @@ const FILE_OPTIONS = {
   }]
 }
 
+export function supportsFileSystemAccess() {
+  return typeof window.showSaveFilePicker === 'function'
+    && typeof window.showOpenFilePicker === 'function'
+}
+
 export async function createFile() {
-  if (!('showSaveFilePicker' in window)) return null
+  if (typeof window.showSaveFilePicker !== 'function') return null
   
   try {
     return await window.showSaveFilePicker({
@@ -24,7 +29,7 @@ export async function createFile() {
 }
 
 export async function openFile() {
-  if (!('showOpenFilePicker' in window)) return null
+  if (typeof window.showOpenFilePicker !== 'function') return null
   
   try {
     const [handle] = await window.showOpenFilePicker({

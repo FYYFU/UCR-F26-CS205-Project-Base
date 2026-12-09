@@ -1,3 +1,5 @@
+import { isValidRecordId } from './helpers'
+
 export const DEFAULT_WATER_GOAL = { amount: 64, unit: 'oz' }
 const MILLILITERS_PER_OUNCE = 29.5735295625
 
@@ -23,10 +25,12 @@ export function isValidDateString(value) {
     return false
   }
   const [year, month, day] = value.split('-').map(Number)
-  const date = new Date(year, month - 1, day)
-  return date.getFullYear() === year
-    && date.getMonth() === month - 1
-    && date.getDate() === day
+  const date = new Date(0)
+  date.setUTCFullYear(year, month - 1, day)
+  return year > 0
+    && date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day
 }
 
 export function isValidTimeString(value) {
@@ -48,13 +52,13 @@ export function isValidWaterEntries(entries) {
     return false
   }
 
+  const today = getLocalDateTime().date
   const ids = new Set()
   return entries.every((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
       return false
     }
 
-    const id = String(entry.id)
     const validAmount = typeof entry.amount === 'number'
       && Number.isFinite(entry.amount)
       && entry.amount > 0
@@ -64,14 +68,15 @@ export function isValidWaterEntries(entries) {
       && entry.amountMl > 0
       && Math.abs(entry.amountMl - toMilliliters(entry.amount, entry.unit)) < 0.01
 
-    if (typeof entry.id !== 'number'
-      || !Number.isSafeInteger(entry.id)
-      || id === ''
+    const id = String(entry.id)
+    if (!isValidRecordId(entry.id)
       || ids.has(id)
       || !isValidDateString(entry.date)
+      || entry.date > today
       || !isValidTimeString(entry.time)
       || !validAmount
-      || !validMetricAmount) {
+      || !validMetricAmount
+      || (entry.isDemo !== undefined && typeof entry.isDemo !== 'boolean')) {
       return false
     }
 

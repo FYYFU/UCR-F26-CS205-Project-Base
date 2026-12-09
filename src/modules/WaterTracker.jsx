@@ -16,9 +16,11 @@ import {
   getLocalDateTime,
   isValidDateString,
   isValidTimeString,
+  isValidWaterGoal,
   toMilliliters,
 } from '../utils/waterUtils'
 import DemoBadge from '../components/DemoBadge'
+import { createUniqueId } from '../utils/helpers'
 
 const QUICK_ADD_AMOUNTS = [8, 12, 16]
 
@@ -33,14 +35,6 @@ function displayDate(dateString) {
     month: 'short',
     day: 'numeric',
   })
-}
-
-function createUniqueId(entries) {
-  let id = Date.now()
-  while (entries.some((entry) => entry.id === id)) {
-    id += 1
-  }
-  return id
 }
 
 function WaterTracker() {
@@ -115,7 +109,9 @@ function WaterTracker() {
   )
   const sortedEntries = useMemo(
     () => [...waterEntries].sort((a, b) => (
-      b.date.localeCompare(a.date) || b.time.localeCompare(a.time) || b.id - a.id
+      b.date.localeCompare(a.date)
+      || b.time.localeCompare(a.time)
+      || String(b.id).localeCompare(String(a.id), undefined, { numeric: true })
     )),
     [waterEntries],
   )
@@ -144,7 +140,7 @@ function WaterTracker() {
   const handleSaveGoal = (event) => {
     event.preventDefault()
     const amount = Number(goalForm.amount)
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!isValidWaterGoal({ amount, unit: goalForm.unit })) {
       setGoalError('Enter a daily goal greater than zero.')
       return
     }
@@ -163,7 +159,7 @@ function WaterTracker() {
       setEntryError('Enter a valid time.')
       return
     }
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!isValidWaterGoal({ amount, unit: form.unit })) {
       setEntryError('Enter a water amount greater than zero.')
       return
     }

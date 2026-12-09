@@ -1,3 +1,6 @@
+import { isValidRecordId } from './helpers'
+import { isValidDateString } from './waterUtils'
+
 export const EXERCISE_TYPES = [
   'Running',
   'Walking',
@@ -17,14 +20,7 @@ export function getExerciseDateString(date = new Date()) {
 }
 
 export function isValidExerciseDate(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false
-  }
-  const [year, month, day] = value.split('-').map(Number)
-  const date = new Date(year, month - 1, day)
-  return date.getFullYear() === year
-    && date.getMonth() === month - 1
-    && date.getDate() === day
+  return isValidDateString(value)
 }
 
 export function toKilometers(distance, unit) {
@@ -36,6 +32,7 @@ export function isValidExerciseEntries(entries) {
     return false
   }
 
+  const today = getExerciseDateString()
   const ids = new Set()
   return entries.every((entry) => {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
@@ -58,20 +55,23 @@ export function isValidExerciseEntries(entries) {
         && entry.calories > 0
       )
 
-    if (typeof entry.id !== 'number'
-      || !Number.isSafeInteger(entry.id)
-      || ids.has(entry.id)
+    if (!isValidRecordId(entry.id)
+      || ids.has(String(entry.id))
       || !isValidExerciseDate(entry.date)
+      || entry.date > today
       || !EXERCISE_TYPES.includes(entry.type)
       || !Number.isSafeInteger(entry.durationMinutes)
       || entry.durationMinutes <= 0
       || !distanceIsValid
       || !caloriesAreValid
-      || (entry.notes !== undefined && typeof entry.notes !== 'string')) {
+      || (entry.notes !== undefined && (
+        typeof entry.notes !== 'string' || entry.notes.length > 500
+      ))
+      || (entry.isDemo !== undefined && typeof entry.isDemo !== 'boolean')) {
       return false
     }
 
-    ids.add(entry.id)
+    ids.add(String(entry.id))
     return true
   })
 }
